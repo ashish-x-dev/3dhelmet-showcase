@@ -1,0 +1,160 @@
+/**
+ * Shared, non-React state for the persistent 3D helmet.
+ *
+ * Sections never render 3D themselves. They own a ScrollTrigger (by id), and the
+ * scene interpolates between the poses below as the page scrolls past them.
+ */
+
+export type FinishId = 'pearl' | 'phantom' | 'rosso' | 'cobalt' | 'stealth'
+
+export type Finish = {
+  id: FinishId
+  name: string
+  swatch: string
+  color: string
+  roughness: number
+  metalness: number
+  clearcoat: number
+  /** visor tint + iridescence (0 = plain dark smoke) */
+  visor: string
+  iridescence: number
+}
+
+export const FINISHES: Finish[] = [
+  { id: 'pearl', name: 'Pearl White', swatch: '#f1f0ec', color: '#f4f3ef', roughness: 0.22, metalness: 0.08, clearcoat: 1, visor: '#0a0c11', iridescence: 0 },
+  { id: 'phantom', name: 'Phantom Black', swatch: '#15171c', color: '#0c0d10', roughness: 0.3, metalness: 0.08, clearcoat: 1, visor: '#07080b', iridescence: 0 },
+  { id: 'rosso', name: 'Rosso Corsa', swatch: '#d4111e', color: '#c90a17', roughness: 0.22, metalness: 0.25, clearcoat: 1, visor: '#160406', iridescence: 0.35 },
+  { id: 'cobalt', name: 'Cobalt Blue', swatch: '#2453ff', color: '#1f4cff', roughness: 0.24, metalness: 0.35, clearcoat: 1, visor: '#0d1a4a', iridescence: 0.55 },
+  { id: 'stealth', name: 'Stealth Graphite', swatch: '#4b5059', color: '#4a4f58', roughness: 0.78, metalness: 0.12, clearcoat: 0, visor: '#08090c', iridescence: 0 },
+]
+export const finishById = (id: FinishId) => FINISHES.find((f) => f.id === id)!
+
+export const rig = {
+  /** finish chosen in the configurator (used where a pose says finish: 'user') */
+  userFinish: 'rosso' as FinishId,
+  /** extra yaw from dragging in the configurator, radians */
+  userRY: 0,
+  /** pointer in [-1, 1] for parallax */
+  pointer: { x: 0, y: 0 },
+  /** 0 → 1 once the model has loaded (drives the entrance) */
+  intro: 0,
+  /** exploded-view label elements, positioned by the scene every frame */
+  labels: {} as Partial<Record<PartLabel, HTMLElement | null>>,
+  /** live explode amount, for the section's readout */
+  explode: 0,
+  /** set once the scene has rendered with the model */
+  ready: false,
+}
+
+export type PartLabel = 'visor' | 'vents' | 'shell' | 'chin' | 'liner' | 'rear'
+
+export type Pose = {
+  /** position as a fraction of the viewport half-width / half-height */
+  x: number
+  y: number
+  /** helmet length as a fraction of the viewport height (portrait: `ms` × width) */
+  s: number
+  rx: number
+  ry: number
+  rz: number
+  explode: number
+  bg: string
+  /** accent back-light behind the helmet */
+  glow: number
+  gc: string
+  shadow: number
+  finish: FinishId | 'user'
+  /** phones / portrait: x, y, s (x defaults to centred) */
+  mx: number
+  my: number
+  ms: number
+  /** Impact Lab: 0 → 1 runs the impactor strike */
+  impact: number
+}
+
+export type Stop = { st: string; p: number; pose: Partial<Pose> }
+
+const T = Math.PI * 2
+/* one light theme: warm whites, the stage tint shifts a little per section */
+export const WHITE = '#f5f5f3'
+export const ACCENT = '#e3141f'
+
+/* Technology: one pose per feature (helmet faces the viewer at ry = 0) */
+export const TECH_POSES: Partial<Pose>[] = [
+  { rx: 0.04, ry: -T / 4 }, // aero: full side profile
+  { rx: 0.78, ry: -0.35 }, // vents: from above
+  { rx: 0.06, ry: 0.38 }, // visor: front three-quarter
+  { rx: -0.95, ry: 0.25 }, // interior: into the neck opening
+  { rx: 0.1, ry: 2.45 }, // shell: rear three-quarter
+]
+
+/* Collection slider: one cinematic slide per edition. Each slide adds a full turn. */
+export const SLIDES: { finish: FinishId; bg: string; gc: string }[] = [
+  { finish: 'pearl', bg: '#e6e5e1', gc: '#ffffff' },
+  { finish: 'phantom', bg: '#f2f2f0', gc: '#c9ccd3' },
+  { finish: 'rosso', bg: '#f6eceb', gc: ACCENT },
+  { finish: 'cobalt', bg: '#ecf0fb', gc: '#2453ff' },
+  { finish: 'stealth', bg: '#f0f0ee', gc: '#9aa0aa' },
+]
+
+const TECH_START: Partial<Pose> = { x: -0.46, y: 0, s: 0.82, bg: '#eff0f2', glow: 0.2, shadow: 0.34, finish: 'rosso', my: 0.3, ms: 0.8, ...TECH_POSES[0] }
+
+const techStops: Stop[] = TECH_POSES.flatMap((pose, i) => [
+  { st: 'technology', p: Math.max(0, i / 5 + 0.02), pose },
+  { st: 'technology', p: (i + 1) / 5 - 0.07, pose },
+])
+
+const slideStops: Stop[] = SLIDES.flatMap((s, k) => {
+  const pose: Partial<Pose> = { ry: -0.55 + k * T, rx: 0.06, bg: s.bg, gc: s.gc, finish: s.finish }
+  const at = k / (SLIDES.length - 1)
+  return [
+    { st: 'collection', p: Math.max(0, at - 0.07), pose },
+    { st: 'collection', p: Math.min(1, at + 0.07), pose },
+  ]
+})
+
+const TURNS = (SLIDES.length - 1) * T
+
+export const STOPS: Stop[] = [
+  {
+    st: 'home',
+    p: 0,
+    pose: { x: 0.44, y: -0.04, s: 0.92, rx: 0.08, ry: -0.62, rz: 0, explode: 0, impact: 0, bg: WHITE, glow: 0.25, gc: ACCENT, shadow: 0.42, finish: 'phantom', mx: 0, my: 0.3, ms: 0.92 },
+  },
+  { st: 'home', p: 0.3, pose: { ry: -0.42 } },
+  // hidden behind the Ignition film, the helmet gets into its Technology pose
+  { st: 'ignition', p: 0.5, pose: TECH_START },
+  { st: 'technology', p: 0, pose: TECH_START },
+  ...techStops,
+  { st: 'layers', p: 0, pose: { x: 0.26, y: -0.06, s: 0.7, rx: 0.14, ry: -1.0, explode: 0, bg: '#f2f1ee', glow: 0.15, shadow: 0.36, finish: 'stealth', my: 0.0, ms: 0.5 } },
+  { st: 'layers', p: 0.1, pose: { explode: 0 } },
+  { st: 'layers', p: 0.42, pose: { explode: 1, ry: -1.25 } },
+  { st: 'layers', p: 0.7, pose: { explode: 1, ry: -1.45, rx: 0.1 } },
+  { st: 'layers', p: 0.94, pose: { explode: 0, ry: -0.6 } },
+  // Impact Lab: side-on, the impactor comes in from the right
+  { st: 'impact', p: 0, pose: { x: 0.02, y: -0.04, s: 0.74, rx: 0.02, ry: -T / 4, explode: 0, impact: 0, bg: '#ecedef', glow: 0.2, gc: ACCENT, shadow: 0.38, finish: 'cobalt', my: 0.12, ms: 0.66 } },
+  { st: 'impact', p: 0.12, pose: { impact: 0 } },
+  { st: 'impact', p: 0.86, pose: { impact: 1, ry: -T / 4 + 0.25 } },
+  { st: 'impact', p: 1, pose: { impact: 1 } },
+  { st: 'collection', p: 0, pose: { x: 0.24, y: -0.02, s: 0.95, rx: 0.06, ry: -0.55, explode: 0, impact: 0, glow: 0.45, shadow: 0.45, my: 0.32, ms: 0.86 } },
+  ...slideStops,
+  { st: 'shop', p: 0, pose: { x: -0.4, y: -0.04, s: 0.84, rx: 0.06, ry: -0.5 + TURNS, bg: WHITE, glow: 0.2, gc: ACCENT, shadow: 0.36, finish: 'user', my: 0.42, ms: 0.78 } },
+  { st: 'shop', p: 1, pose: {} },
+  { st: 'fit', p: 0.45, pose: { x: 0.6, y: -0.02, s: 0.6, rx: 0.12, ry: 0.35 + TURNS, bg: '#f1f1ef', glow: 0.15, shadow: 0.36, mx: 0.38, my: 0.62, ms: 0.42 } },
+  { st: 'fit', p: 0.75, pose: { ry: 0.9 + TURNS } },
+  { st: 'gear', p: 0, pose: { x: -0.62, y: -0.08, s: 0.62, rx: 0.1, ry: 0.4 + TURNS + T, bg: '#efeff1', glow: 0.2, gc: ACCENT, shadow: 0.36, mx: 0.42, my: 0.64, ms: 0.42 } },
+  { st: 'gear', p: 1, pose: { ry: 0.4 + TURNS + 2 * T } },
+  { st: 'story', p: 0.3, pose: { x: 0.42, y: 0, s: 0.82, rx: 0.12, ry: 2.2 + TURNS + 2 * T, mx: 0, bg: '#f4f4f2', glow: 0.2, gc: ACCENT, shadow: 0.4, finish: 'phantom', my: 0.45, ms: 0.62 } },
+  { st: 'story', p: 0.7, pose: { ry: 2.9 + TURNS + 2 * T } },
+  { st: 'cta', p: 1, pose: { x: 0, y: 0.32, s: 0.58, rx: 0.04, ry: 3 * T + TURNS, bg: WHITE, glow: 0.35, finish: 'rosso', my: 0.3, ms: 0.78 } },
+  { st: 'footer', p: 1, pose: { y: 1.5, s: 0.6, my: 1.5, ms: 0.5, glow: 0 } },
+]
+
+/** Fill every stop with the values carried over from the stops before it. */
+export function resolveStops(stops: Stop[]): (Stop & { full: Pose })[] {
+  let prev = stops[0].pose as Pose
+  return stops.map((s) => {
+    prev = { ...prev, ...s.pose }
+    return { ...s, full: prev }
+  })
+}

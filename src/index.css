@@ -1,0 +1,211 @@
+@import 'tailwindcss';
+
+/* ───────────────────────── APEX design system ───────────────────────── */
+@theme {
+  /* one theme: warm white + ink black + racing red.  Token names are roles:
+     ink = page background, bone = main text, apex = accent */
+  --color-ink: #f5f5f3; /* = WHITE in three/rig.ts */
+  --color-carbon: #ffffff;
+  --color-graphite: #ecece9;
+  --color-steel: #e0e0dc;
+  --color-line: rgb(17 18 20 / 0.1);
+  --color-mute: #6a6d74;
+  --color-bone: #111214;
+  --color-apex: #e3141f;
+  --color-apex-hot: #ff3b45;
+  --color-apex-deep: #a50c14;
+  --color-on-apex: #ffffff;
+
+  --font-display: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --ease-apex: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* "stage": only the Ignition film (black footage) uses the dark variant */
+.stage {
+  --color-ink: #000000;
+  --color-carbon: #0d0d0e;
+  --color-graphite: #151517;
+  --color-steel: #1d1d20;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-mute: #8e8f95;
+  --color-bone: #f5f5f3;
+  --color-apex: #ff2a35;
+  --color-apex-hot: #ff5a62;
+  --color-apex-deep: #e3141f;
+  color: var(--color-bone);
+}
+
+@layer base {
+  html {
+    background: #f5f5f3;
+    color: var(--color-bone);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: auto;
+  }
+  body {
+    background: #f5f5f3; /* under the 3D canvas */
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: var(--color-apex);
+    color: #fff;
+  }
+  img {
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-apex);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Condensed, heavy motorsport display type */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 850;
+    font-stretch: 72%;
+    font-variation-settings: 'wdth' 72;
+    text-transform: uppercase;
+    line-height: 0.88;
+    letter-spacing: -0.01em;
+  }
+  .display-wide {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-variation-settings: 'wdth' 125;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--color-apex);
+  }
+  .mono {
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+  }
+
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.6rem;
+    font-family: var(--font-display);
+    font-variation-settings: 'wdth' 110;
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    transition: color 0.4s var(--ease-apex), background-color 0.4s var(--ease-apex), box-shadow 0.4s var(--ease-apex);
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .btn-primary {
+    background: var(--color-apex);
+    color: var(--color-on-apex);
+    box-shadow: 0 0 40px -8px color-mix(in srgb, var(--color-apex) 65%, transparent);
+  }
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--color-bone);
+    transform: translateX(-101%);
+    transition: transform 0.55s var(--ease-apex);
+    z-index: -1;
+  }
+  .btn-primary:hover::before {
+    transform: translateX(0);
+  }
+  .btn-primary:hover {
+    color: var(--color-ink);
+  }
+  .btn-ghost {
+    color: var(--color-bone);
+    background: color-mix(in srgb, var(--color-bone) 4%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-bone) 18%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  .btn-ghost:hover {
+    background: color-mix(in srgb, var(--color-apex) 12%, transparent);
+    box-shadow: inset 0 0 0 1px var(--color-apex);
+  }
+
+  /* Carbon-fibre twill made with gradients — no image request */
+  .carbon {
+    background-color: var(--color-carbon);
+    background-image:
+      linear-gradient(45deg, rgb(0 0 0 / 0.018) 25%, transparent 25%, transparent 75%, rgb(0 0 0 / 0.018) 75%),
+      linear-gradient(-45deg, rgb(0 0 0 / 0.012) 25%, transparent 25%, transparent 75%, rgb(0 0 0 / 0.012) 75%);
+    background-size: 8px 8px, 8px 8px, 100% 100%;
+  }
+
+  .grain::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.06;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .hairline {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-bone) 18%, transparent), transparent);
+  }
+
+  .text-outline {
+    color: transparent;
+    -webkit-text-stroke: 1px color-mix(in srgb, var(--color-bone) 35%, transparent);
+  }
+
+  .glow-orange {
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--color-apex) 45%, transparent),
+      color-mix(in srgb, var(--color-apex) 12%, transparent) 55%,
+      transparent
+    );
+    filter: blur(20px);
+  }
+
+  /* line-mask for split-text reveals */
+  .line-mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.06em;
+    margin-bottom: -0.06em;
+  }
+  .line-mask > span {
+    display: block;
+    will-change: transform;
+  }
+}
+
+/* the 3D canvas paints every background; without WebGL the sections paint their own */
+.no-webgl section {
+  background: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
