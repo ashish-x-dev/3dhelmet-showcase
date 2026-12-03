@@ -29,9 +29,36 @@ export const FINISHES: Finish[] = [
 ]
 export const finishById = (id: FinishId) => FINISHES.find((f) => f.id === id)!
 
+export type VisorChoice = 'match' | 'smoke' | 'iridium'
+export type Custom = {
+  /** shell colour override (hex) or null to use the chosen finish */
+  color: string | null
+  matte: boolean
+  visor: VisorChoice
+  /** show the mesh comms unit on the helmet */
+  comms: boolean
+  /** other add-ons (ids from data/gear.ts) */
+  extras: string[]
+  /** custom edition name that follows "APEX" */
+  name: string
+}
+export const DEFAULT_CUSTOM: Custom = { color: null, matte: false, visor: 'match', comms: false, extras: [], name: '' }
+
+/** Gear section: which accessory is on show, and how it previews on the helmet */
+export type Preview = { comms: boolean; visor: VisorChoice | null }
+
 export const rig = {
+  /** gear loadout: the active item's id, its pin element, and how visible the section is (0..1) */
+  gearActive: null as string | null,
+  gearPin: null as HTMLElement | null,
+  gearShow: 0,
+  preview: { comms: false, visor: null } as Preview,
+  /** configurator options (see lib/config.ts) */
+  custom: DEFAULT_CUSTOM as Custom,
   /** finish chosen in the configurator (used where a pose says finish: 'user') */
   userFinish: 'rosso' as FinishId,
+  /** finish picked in the hero (poses use finish: 'hero') */
+  heroFinish: 'phantom' as FinishId,
   /** extra yaw from dragging in the configurator, radians */
   userRY: 0,
   /** pointer in [-1, 1] for parallax */
@@ -63,7 +90,7 @@ export type Pose = {
   glow: number
   gc: string
   shadow: number
-  finish: FinishId | 'user'
+  finish: FinishId | 'user' | 'hero'
   /** phones / portrait: x, y, s (x defaults to centred) */
   mx: number
   my: number
@@ -115,11 +142,31 @@ const slideStops: Stop[] = SLIDES.flatMap((s, k) => {
 
 const TURNS = (SLIDES.length - 1) * T
 
+/* Gear loadout: the helmet turns to show each accessory (same order as data/gear.ts) */
+export const GEAR_COUNT = 7
+const GEAR_VIEWS: Partial<Pose>[] = [
+  { rx: 0.06, ry: 0.38 }, // iridium visor: front three-quarter
+  { rx: 0.08, ry: -0.4 }, // smoke visor
+  { rx: 0.06, ry: -T / 4 + 0.35 }, // comms unit: side
+  { rx: 0.1, ry: 2.45 }, // rear light: rear three-quarter
+  { rx: 0.78, ry: -0.35 }, // vent kit: from above
+  { rx: -0.3, ry: 0.55 }, // chin curtain: front, low
+  { rx: -0.95, ry: 0.25 }, // liner: into the neck opening
+]
+const GEAR_BASE = TURNS + T
+const gearStops: Stop[] = GEAR_VIEWS.flatMap((v, i) => {
+  const pose = { ...v, ry: GEAR_BASE + v.ry! }
+  return [
+    { st: 'gear', p: i / GEAR_COUNT + 0.01, pose },
+    { st: 'gear', p: (i + 1) / GEAR_COUNT - 0.05, pose },
+  ]
+})
+
 export const STOPS: Stop[] = [
   {
     st: 'home',
     p: 0,
-    pose: { x: 0.44, y: -0.04, s: 0.92, rx: 0.08, ry: -0.62, rz: 0, explode: 0, impact: 0, bg: WHITE, glow: 0.25, gc: ACCENT, shadow: 0.42, finish: 'phantom', mx: 0, my: 0.3, ms: 0.92 },
+    pose: { x: 0.5, y: -0.03, s: 0.84, rx: 0.08, ry: -0.62, rz: 0, explode: 0, impact: 0, bg: WHITE, glow: 0.25, gc: ACCENT, shadow: 0.42, finish: 'hero', mx: 0, my: 0.36, ms: 0.74 },
   },
   { st: 'home', p: 0.3, pose: { ry: -0.42 } },
   // hidden behind the Ignition film, the helmet gets into its Technology pose
@@ -140,11 +187,11 @@ export const STOPS: Stop[] = [
   { st: 'shop', p: 1, pose: {} },
   { st: 'fit', p: 0.45, pose: { x: 0.6, y: -0.02, s: 0.6, rx: 0.12, ry: 0.35 + TURNS, bg: '#f1f1ef', glow: 0.15, shadow: 0.36, mx: 0.38, my: 0.62, ms: 0.42 } },
   { st: 'fit', p: 0.75, pose: { ry: 0.9 + TURNS } },
-  { st: 'gear', p: 0, pose: { x: -0.62, y: -0.08, s: 0.62, rx: 0.1, ry: 0.4 + TURNS + T, bg: '#efeff1', glow: 0.2, gc: ACCENT, shadow: 0.36, mx: 0.42, my: 0.64, ms: 0.42 } },
-  { st: 'gear', p: 1, pose: { ry: 0.4 + TURNS + 2 * T } },
+  { st: 'gear', p: 0, pose: { x: -0.42, y: -0.1, s: 0.66, rx: 0.06, ry: GEAR_BASE + GEAR_VIEWS[0].ry!, bg: '#efeff1', glow: 0.25, gc: ACCENT, shadow: 0.36, mx: 0, my: 0.12, ms: 0.74 } },
+  ...gearStops,
   { st: 'story', p: 0.3, pose: { x: 0.42, y: 0, s: 0.82, rx: 0.12, ry: 2.2 + TURNS + 2 * T, mx: 0, bg: '#f4f4f2', glow: 0.2, gc: ACCENT, shadow: 0.4, finish: 'phantom', my: 0.45, ms: 0.62 } },
   { st: 'story', p: 0.7, pose: { ry: 2.9 + TURNS + 2 * T } },
-  { st: 'cta', p: 1, pose: { x: 0, y: 0.32, s: 0.58, rx: 0.04, ry: 3 * T + TURNS, bg: WHITE, glow: 0.35, finish: 'rosso', my: 0.3, ms: 0.78 } },
+  { st: 'cta', p: 1, pose: { x: 0, y: 0.3, s: 0.46, rx: 0.04, ry: 3 * T + TURNS, bg: WHITE, glow: 0.35, finish: 'hero', my: 0.3, ms: 0.7 } },
   { st: 'footer', p: 1, pose: { y: 1.5, s: 0.6, my: 1.5, ms: 0.5, glow: 0 } },
 ]
 

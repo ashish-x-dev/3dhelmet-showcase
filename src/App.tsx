@@ -13,9 +13,11 @@ import { Story } from './components/Story'
 import { FinalCTA } from './components/FinalCTA'
 import { Footer } from './components/Footer'
 import { Toast } from './components/Toast'
+import { GearPin } from './components/GearPin'
 import { PartLabels } from './components/PartLabels'
 import { GearCarousel } from './components/GearCarousel'
 import { CartPage } from './components/CartPage'
+import { LegalPage } from './components/LegalPage'
 import { ImpactLab } from './components/ImpactLab'
 import { FitFinder } from './components/FitFinder'
 
@@ -86,6 +88,7 @@ export default function App() {
         </Suspense>
       </SceneBoundary>
       <PartLabels />
+      <GearPin />
       <Loader />
       <Navbar />
       <SmoothScroll />
@@ -108,6 +111,7 @@ export default function App() {
         </div>
       </div>
       <CartPage />
+      <LegalPage />
       <Toast />
     </>
   )

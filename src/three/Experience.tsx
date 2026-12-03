@@ -87,7 +87,7 @@ function damageTexture(energy: number, seed: number) {
   return t
 }
 
-type Sample = { pose: Pose; bg: THREE.Color; gc: THREE.Color; finish: FinishId }
+type Sample = { pose: Pose; bg: THREE.Color; gc: THREE.Color; finish: FinishId; custom: boolean }
 
 /** Interpolate the scroll-keyed poses at the current (smoothed) scroll position. */
 function sample(out: Sample, colA: THREE.Color, colB: THREE.Color) {
@@ -113,7 +113,8 @@ function write(out: Sample, a: Pose, b: Pose, t: number, colA: THREE.Color, colB
   out.bg.copy(colA.set(a.bg)).lerp(colB.set(b.bg), t)
   out.gc.copy(colA.set(a.gc)).lerp(colB.set(b.gc), t)
   const f = t < 0.5 ? a.finish : b.finish
-  out.finish = f === 'user' ? rig.userFinish : f
+  out.custom = f === 'user'
+  out.finish = f === 'user' ? rig.userFinish : f === 'hero' ? rig.heroFinish : f
 }
 
 function Rig() {
@@ -129,7 +130,7 @@ function Rig() {
   const { scene, camera, size } = useThree()
   const reduced = useMemo(() => prefersReducedMotion(), [])
   const s = useMemo<Sample>(
-    () => ({ pose: { ...RESOLVED[0].full }, bg: new THREE.Color(RESOLVED[0].full.bg), gc: new THREE.Color(), finish: 'pearl' }),
+    () => ({ pose: { ...RESOLVED[0].full }, bg: new THREE.Color(RESOLVED[0].full.bg), gc: new THREE.Color(), finish: 'pearl', custom: false }),
     [],
   )
   const tmp = useMemo(() => ({ a: new THREE.Color(), b: new THREE.Color(), v: new THREE.Vector3(), first: true }), [])
@@ -189,7 +190,7 @@ function Rig() {
     easing.damp3(g.scale, [sc, sc, sc], smooth, dt)
     tmp.first = false
 
-    helmet.current?.update(dt, s.finish, p.explode)
+    helmet.current?.update(dt, s.finish, p.explode, s.custom)
     const hex = '#' + s.bg.getHexString()
     if (stageEl && hex !== lastBg.current) {
       lastBg.current = hex
@@ -305,6 +306,19 @@ function Rig() {
       const sy = (-tmp.v.y * 0.5 + 0.5) * size.height
       el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`
       el.style.opacity = String(show)
+    }
+
+    // gear loadout: the pin follows the accessory on the real model
+    const pin = rig.gearPin
+    if (pin) {
+      if (rig.gearActive && rig.gearShow > 0.01 && helmet.current) {
+        helmet.current.anchorGear(rig.gearActive, tmp.v).project(camera)
+        const px = (tmp.v.x * 0.5 + 0.5) * size.width
+        const py = (-tmp.v.y * 0.5 + 0.5) * size.height
+        pin.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`
+        pin.style.opacity = String(rig.gearShow)
+        pin.dataset.flip = px > size.width * 0.58 ? 'true' : 'false'
+      } else if (pin.style.opacity !== '0') pin.style.opacity = '0'
     }
 
     if (import.meta.env.DEV) (window as unknown as { __rig: unknown }).__rig = { rig, pose: p, fps: 1 / Math.max(dt, 1e-3) }

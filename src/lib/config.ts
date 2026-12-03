@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { rig, type FinishId } from '../three/rig'
+import { DEFAULT_CUSTOM, rig, type Custom, type FinishId } from '../three/rig'
 
 /** The configurator's finish, shared by the slider ("Configure") and the 3D scene. */
 const ls = new Set<() => void>()
@@ -30,4 +30,23 @@ export const useUserSize = () =>
       return () => sizeLs.delete(l)
     },
     () => size,
+  )
+
+/** Configurator extras: colour, visor, add-ons and the edition name. Mirrored on `rig.custom` for the 3D scene. */
+const customLs = new Set<() => void>()
+export function setCustom(patch: Partial<Custom>) {
+  rig.custom = { ...rig.custom, ...patch }
+  customLs.forEach((l) => l())
+}
+export function resetCustom() {
+  rig.custom = { ...DEFAULT_CUSTOM }
+  customLs.forEach((l) => l())
+}
+export const useCustom = () =>
+  useSyncExternalStore(
+    (l) => {
+      customLs.add(l)
+      return () => customLs.delete(l)
+    },
+    () => rig.custom,
   )

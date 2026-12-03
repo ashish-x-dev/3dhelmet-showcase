@@ -252,3 +252,14 @@
     stroke-dashoffset: 0;
   }
 }
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@property --glow {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}

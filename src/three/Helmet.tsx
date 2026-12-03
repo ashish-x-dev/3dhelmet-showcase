@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { finishById, type FinishId, type PartLabel } from './rig'
+import { finishById, rig as appRig, type FinishId, type PartLabel } from './rig'
 
 export const MODEL_URL = '/models/helmet.glb'
 
@@ -36,11 +36,24 @@ export const LABEL_NODES: Record<PartLabel, { node: string; lift: [number, numbe
   rear: { node: 'Back-plate', lift: [0, 0.1, 0] },
 }
 
+/* where each accessory's pin sits on the model (node name + a small lift in fitted units) */
+export const GEAR_NODES: Record<string, { node: string; lift: [number, number, number] }> = {
+  'iridium-visor': { node: 'Glass', lift: [0, 0.05, 0] },
+  'smoke-visor': { node: 'Glass', lift: [0, 0.05, 0] },
+  'mesh-comms': { node: 'bluetooth', lift: [0, 0, 0] },
+  'rear-light': { node: 'LightMout-light', lift: [0, 0, 0] },
+  'vent-kit': { node: 'Top-vent-02', lift: [0, 0.03, 0] },
+  'chin-guard': { node: 'Mouth-guard', lift: [0, -0.02, 0] },
+  'comfort-liner': { node: 'Inner_cloth', lift: [0, 0, 0] },
+}
+
 export type HelmetHandle = {
   /** call every frame: eases the materials toward a finish, moves the parts */
-  update: (dt: number, finish: FinishId, explode: number) => void
+  update: (dt: number, finish: FinishId, explode: number, custom?: boolean) => void
   /** world position of a label anchor */
   anchor: (label: PartLabel, out: THREE.Vector3) => THREE.Vector3
+  /** world position of an accessory pin */
+  anchorGear: (id: string, out: THREE.Vector3) => THREE.Vector3
 }
 
 const tmpColor = new THREE.Color()
@@ -65,10 +78,12 @@ export const Helmet = forwardRef<HelmetHandle, HelmetProps>(function Helmet({ in
     const visors: THREE.MeshPhysicalMaterial[] = []
     const parts: { obj: THREE.Object3D; base: THREE.Vector3; dir: THREE.Vector3; dist: number }[] = []
     const nodes: Record<string, THREE.Object3D> = {}
+    const comms: THREE.Object3D[] = []
 
     root.traverse((o) => {
       if (o.name) nodes[o.name] = o
       if (HIDDEN.has(o.name) && !reveal.includes(o.name)) o.visible = false
+      if (o.name === 'bluetooth' || o.name === 'bluetooth-01') comms.push(o)
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       m.castShadow = false
@@ -134,6 +149,15 @@ export const Helmet = forwardRef<HelmetHandle, HelmetProps>(function Helmet({ in
       anchors[label] = { obj, local: obj.worldToLocal(c) }
     }
 
+    const gearAnchors: Record<string, { obj: THREE.Object3D; local: THREE.Vector3 }> = {}
+    for (const [id, a] of Object.entries(GEAR_NODES)) {
+      const obj = nodes[a.node] ?? root
+      const b = new THREE.Box3().setFromObject(obj)
+      const c = b.isEmpty() ? center.clone() : b.getCenter(new THREE.Vector3())
+      c.add(new THREE.Vector3(-a.lift[0], a.lift[1], -a.lift[2]).divideScalar(unit))
+      gearAnchors[id] = { obj, local: obj.worldToLocal(c) }
+    }
+
     // centre the helmet on the origin, 1 unit long, facing +Z (towards the camera)
     const fit = new THREE.Group()
     fit.add(root)
@@ -145,7 +169,7 @@ export const Helmet = forwardRef<HelmetHandle, HelmetProps>(function Helmet({ in
 
     if (only) for (const child of root.children) child.visible = only.includes(child.name)
 
-    return { outer, shells, visors, parts, anchors, current: { explode: 0 } }
+    return { outer, shells, visors, parts, anchors, gearAnchors, comms, current: { explode: 0, comms: false } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, revealKey, onlyKey])
 
@@ -168,20 +192,34 @@ export const Helmet = forwardRef<HelmetHandle, HelmetProps>(function Helmet({ in
   useImperativeHandle(
     ref,
     () => ({
-      update(dt, finishId, explode) {
+      update(dt, finishId, explode, custom = false) {
         const f = finishById(finishId)
+        const c = custom ? appRig.custom : null
+        const pv = custom ? appRig.preview : null
         const k = 1 - Math.exp(-dt * 5)
-        tmpColor.set(f.color)
+        // configurator options: own colour, matte/gloss, visor choice
+        const shellColor = c?.color ?? f.color
+        const rough = c?.matte ? 0.8 : c?.color ? 0.24 : f.roughness
+        const metal = c?.matte ? 0.12 : c?.color ? 0.3 : f.metalness
+        const coat = c?.matte ? 0 : c?.color ? 1 : f.clearcoat
+        tmpColor.set(shellColor)
         for (const m of rig.shells) {
           m.color.lerp(tmpColor, k)
-          m.roughness += (f.roughness - m.roughness) * k
-          m.metalness += (f.metalness - m.metalness) * k
-          m.clearcoat += (f.clearcoat - m.clearcoat) * k
+          m.roughness += (rough - m.roughness) * k
+          m.metalness += (metal - m.metalness) * k
+          m.clearcoat += (coat - m.clearcoat) * k
         }
-        tmpColor.set(f.visor)
+        const choice = pv?.visor ?? c?.visor
+        const visor = choice === 'smoke' ? { color: '#07080b', iri: 0 } : choice === 'iridium' ? { color: '#0d1a4a', iri: 0.7 } : { color: f.visor, iri: f.iridescence }
+        tmpColor.set(visor.color)
         for (const m of rig.visors) {
           m.color.lerp(tmpColor, k)
-          m.iridescence += (f.iridescence - m.iridescence) * k
+          m.iridescence += (visor.iri - m.iridescence) * k
+        }
+        const wantComms = !!(c?.comms || pv?.comms)
+        if (wantComms !== rig.current.comms) {
+          rig.current.comms = wantComms
+          for (const o of rig.comms) o.visible = wantComms
         }
         if (Math.abs(explode - rig.current.explode) > 1e-4) {
           rig.current.explode = explode
@@ -190,6 +228,10 @@ export const Helmet = forwardRef<HelmetHandle, HelmetProps>(function Helmet({ in
             p.obj.position.copy(p.base).addScaledVector(p.dir, p.dist * e)
           }
         }
+      },
+      anchorGear(id, out) {
+        const a = rig.gearAnchors[id]
+        return a ? a.obj.localToWorld(out.copy(a.local)) : out.set(0, 0, 0)
       },
       anchor(label, out) {
         const a = rig.anchors[label]
