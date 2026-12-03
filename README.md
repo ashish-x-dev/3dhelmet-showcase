@@ -1,3 +1,6 @@
+
+<img width="1919" height="1014" alt="image" src="https://github.com/user-attachments/assets/51c5fea6-dabc-4fe5-a6e3-a3011941c7ab" />
+
 # APEX: Premium Motorcycle Helmet Website (real-time 3D)
 
 A scroll-driven, real-time 3D website for a fictional premium helmet brand. One fixed WebGL canvas renders the helmet
