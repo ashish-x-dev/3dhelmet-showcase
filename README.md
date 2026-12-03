@@ -88,7 +88,7 @@ One fixed full-screen WebGL canvas (`src/three/Experience.tsx`) renders the helm
 | Exploded (pinned) | The real parts of the model (visor, vents, chin guard, liner, rear spoiler…) separate and reassemble. HTML labels are projected onto the parts every frame (`PartLabels.tsx`) |
 | Impact Lab | Interactive strike test (see below) |
 | Collection slider (pinned) | 5 editions; each slide is a full turn, a finish change and a stage-colour change. Scroll, arrows or the progress bar move between slides, and scrolling settles on the nearest slide |
-| Configurator (pinned) | Drag (with inertia) or arrow keys rotate the helmet. Finish and size controls, live price, add to bag |
+| Configurator (pinned) | Drag (with inertia) or arrow keys rotate the helmet. Tabs for **Colour** (presets or any colour, gloss or matte), **Visor** (match, smoke, iridium), **Extras** (comms unit shows on the 3D helmet, plus other gear) and **Name** (your edition becomes "APEX YOUR NAME"). Size, live price, add to bag |
 | Fit Finder | Head-circumference slider and head-shape picker give the size and shell. *Use size* sets it in the configurator |
 | Gear carousel (pinned) | 3D coverflow of accessories. The cards fly in from the side in 3D, then scroll or drag brings each to the front (it settles on the nearest card). The helmet turns once on the left |
 | Story / CTA / Footer | Hero angles, then the helmet flies out as the footer arrives |

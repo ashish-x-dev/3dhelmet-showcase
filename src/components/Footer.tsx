@@ -1,3 +1,4 @@
+import { openLegal } from '../lib/route'
 import { memo, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Check } from 'lucide-react'
@@ -14,6 +15,18 @@ function FooterBase() {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<'idle' | 'error' | 'ok'>('idle')
   const ref = useRef<HTMLElement>(null)
+  const mark = useRef<HTMLParagraphElement>(null)
+
+  /* a red spotlight follows the pointer across the outline wordmark */
+  const light = (e: React.PointerEvent<HTMLParagraphElement>) => {
+    const el = mark.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    el.style.setProperty('--mx', `${e.clientX - r.left}px`)
+    el.style.setProperty('--my', `${e.clientY - r.top}px`)
+    el.style.setProperty('--glow', '1')
+  }
+  const unlight = () => mark.current?.style.setProperty('--glow', '0')
 
   // the 3D helmet flies off as the footer comes up
   useEffect(() => {
@@ -99,18 +112,42 @@ function FooterBase() {
           </div>
         </div>
 
-        <p className="display-wide pointer-events-none mt-20 select-none text-center text-[22vw] leading-[0.8] text-outline" aria-hidden>
+        <div className="mt-16 overflow-hidden border-y border-line py-3" aria-hidden>
+          <div className="mono flex w-max animate-[marquee_28s_linear_infinite] whitespace-nowrap text-[11px] uppercase tracking-[0.3em] text-bone/45">
+            {[0, 1].map((k) => (
+              <span key={k} className="pr-10">
+                Built for the fearless <span className="text-apex">✦</span> ECE 22.06 <span className="text-apex">✦</span> 12K carbon <span className="text-apex">✦</span> Hand-finished in Italy{' '}
+                <span className="text-apex">✦</span> Built for the fearless <span className="text-apex">✦</span> ECE 22.06 <span className="text-apex">✦</span> 12K carbon{' '}
+                <span className="text-apex">✦</span> Hand-finished in Italy <span className="text-apex">✦</span>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <p
+          ref={mark}
+          onPointerMove={light}
+          onPointerLeave={unlight}
+          className="display-wide mt-8 cursor-crosshair select-none bg-clip-text text-center text-[22vw] leading-[0.8] text-outline transition-[--glow] duration-500"
+          style={{
+            backgroundImage: 'radial-gradient(circle calc(14vw + 40px) at var(--mx, 50%) var(--my, 50%), rgba(227,20,31,var(--glow, 0)) 0%, rgba(227,20,31,0) 72%)',
+            WebkitBackgroundClip: 'text',
+          }}
+          aria-hidden
+        >
           APEX
         </p>
 
         <div className="mono flex flex-col items-center justify-between gap-3 border-t border-line py-6 text-[10px] uppercase text-mute sm:flex-row">
           <p>© {new Date().getFullYear()} APEX Helmets S.r.l.</p>
           <p>ECE 22.06 · DOT FMVSS 218 · FIM FRHPhe-02</p>
-          <p className="normal-case">
-            3D helmet model:{' '}
-            <a className="underline decoration-bone/30 underline-offset-2 hover:text-bone" href="https://github.com/NaveenMathramkott/redFox-helmets" target="_blank" rel="noreferrer">
-              redFox-helmets
-            </a>
+          <p className="flex gap-5">
+            <button onClick={() => openLegal('terms')} className="uppercase transition hover:text-bone">
+              Terms &amp; Conditions
+            </button>
+            <button onClick={() => openLegal('license')} className="uppercase transition hover:text-bone">
+              License
+            </button>
           </p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 /** Tiny hash router: '#/cart' shows the cart page over the 3D site (Back closes it). */
-const read = () => (window.location.hash === '#/cart' ? 'cart' : 'home')
+const read = () => (window.location.hash === '#/cart' ? 'cart' : window.location.hash === '#/terms' ? 'terms' : window.location.hash === '#/license' ? 'license' : 'home')
 
 const subscribe = (l: () => void) => {
   window.addEventListener('hashchange', l)
@@ -24,3 +24,11 @@ export function closeCart() {
 window.addEventListener('hashchange', () => {
   if (read() === 'cart' && !window.history.state?.cartFromSite) history.replaceState({ cartFromSite: true }, '')
 })
+
+export function openLegal(page: 'terms' | 'license') {
+  window.location.hash = `/${page}`
+}
+export function closeLegal() {
+  history.replaceState(null, '', window.location.pathname + window.location.search)
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+}
