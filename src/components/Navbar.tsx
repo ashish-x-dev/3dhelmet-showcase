@@ -59,13 +59,13 @@ function NavbarBase() {
   return (
     <>
       <header
-        className={`fixed inset-x-0 top-0 z-50 transition-[background-color,backdrop-filter,border-color,padding] duration-500 ${
+        className={`fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-[background-color,backdrop-filter,border-color,padding] duration-500 ${
           scrolled
             ? 'border-b border-line bg-ink/80 py-3 backdrop-blur-xl'
             : 'border-b border-transparent py-5'
         }`}
       >
-        <nav className="mx-auto flex max-w-[1600px] items-center justify-between px-5 sm:px-8 lg:px-12" aria-label="Primary">
+        <nav className="mx-auto flex max-w-[1600px] items-center justify-between px-5 sm:px-8 lg:px-12 py-3" aria-label="Primary">
           <a
             href="#home"
             onClick={(e) => {
@@ -146,7 +146,7 @@ function NavbarBase() {
             animate={{ clipPath: 'inset(0 0 0% 0)' }}
             exit={{ clipPath: 'inset(0 0 100% 0)' }}
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="carbon fixed inset-0 z-[60] flex flex-col px-6 pb-10 pt-5 md:hidden"
+            className="carbon fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] md:hidden"
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
@@ -157,7 +157,7 @@ function NavbarBase() {
                 <X size={18} />
               </button>
             </div>
-            <ul className="mt-16 flex flex-col gap-2">
+            <ul className="mt-10 flex flex-col gap-1 min-[400px]:mt-16 min-[400px]:gap-2">
               {LINKS.map((l, i) => (
                 <motion.li
                   key={l.id}
@@ -165,14 +165,14 @@ function NavbarBase() {
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.15 + i * 0.06, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  <button onClick={() => go(l.id)} className="display flex w-full items-baseline gap-4 py-1 text-left text-6xl">
+                  <button onClick={() => go(l.id)} className="display flex w-full items-baseline gap-4 py-1 text-left text-5xl min-[400px]:text-6xl">
                     <span className="mono text-xs text-apex">0{i + 1}</span>
                     <span className={active === l.id ? 'text-apex' : ''}>{l.label}</span>
                   </button>
                 </motion.li>
               ))}
             </ul>
-            <p className="mono mt-auto text-[10px] uppercase text-mute">Built for the fearless — Est. 2011</p>
+            <p className="mono mt-auto pt-8 text-[10px] uppercase text-mute">Built for the fearless — Est. 2011</p>
           </motion.div>
         )}
       </AnimatePresence>

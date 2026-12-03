@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type InputHTMLAttributes, type ReactNode, type RefObject } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import { ArrowLeft, ArrowRight, Check, Lock, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, X, type LucideIcon } from 'lucide-react'
 import { GEAR, gearById } from '../data/gear'
 import { formatPrice } from '../data/products'
@@ -50,6 +50,17 @@ function Cart() {
   const heading = useRef<HTMLHeadingElement>(null)
   const page = useRef<HTMLDivElement>(null)
 
+  // keep swipes/wheel inside the cart: the page's smooth-scroll touch handler must not see them
+  useEffect(() => {
+    const el = page.current
+    if (!el) return
+    const stop = (e: Event) => e.stopPropagation()
+    const opts = { passive: true } as const
+    const evs = ['touchstart', 'touchmove', 'wheel', 'pointerdown'] as const
+    evs.forEach((n) => el.addEventListener(n, stop, opts))
+    return () => evs.forEach((n) => el.removeEventListener(n, stop))
+  }, [])
+
   const t = useMemo(() => totals(lines, promo), [lines, promo])
   const shipping = lines.length === 0 ? 0 : details.ship === 'express' ? EXPRESS : t.shipping
   const total = t.subtotal - t.discount + shipping + t.tax
@@ -74,7 +85,7 @@ function Cart() {
   return (
     <motion.div
       ref={page}
-      className="fixed inset-0 z-[90] overflow-y-auto bg-ink"
+      className="fixed inset-0 z-[90] h-[100dvh] touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain bg-ink [-webkit-overflow-scrolling:touch]"
       initial={{ clipPath: 'inset(0 0 0 100%)' }}
       animate={{ clipPath: 'inset(0 0 0 0%)' }}
       exit={{ clipPath: 'inset(0 0 0 100%)' }}
@@ -85,7 +96,7 @@ function Cart() {
     >
       <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: 'radial-gradient(60% 50% at 85% 0%, rgba(227,20,31,.08), transparent 70%)' }} aria-hidden />
 
-      <header className="sticky top-0 z-10 border-b border-line bg-ink/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-10 border-b border-line bg-ink/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <button onClick={closeCart} className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-bone/70 transition hover:text-bone">
             <ArrowLeft size={16} /> <span className="hidden sm:inline">Continue shopping</span>
@@ -97,7 +108,7 @@ function Cart() {
         </div>
       </header>
 
-      <div className="relative mx-auto max-w-[1400px] px-5 pb-24 pt-10 sm:px-8 lg:pt-14">
+      <div className="relative mx-auto max-w-[1400px] px-5 pb-[max(6rem,env(safe-area-inset-bottom))] pt-10 sm:px-8 lg:pt-14">
         {step !== 'done' && <Stepper step={step} onGo={(s) => lines.length && setStep(s)} />}
 
         <AnimatePresence mode="wait">
@@ -105,8 +116,8 @@ function Cart() {
             {step === 'done' && order ? (
               <Done order={order} details={details} headingRef={heading} onBack={closeCart} />
             ) : (
-              <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_400px] lg:gap-14">
-                <div>
+              <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14">
+                <div className="min-w-0">
                   {step === 'bag' && <BagStep lines={lines} headingRef={heading} onShop={shop} />}
                   {step === 'details' && <DetailsStep value={details} onChange={setDetails} headingRef={heading} onBack={() => setStep('bag')} onNext={() => setStep('payment')} />}
                   {step === 'payment' && <PaymentStep headingRef={heading} total={total} onBack={() => setStep('details')} onPay={place} />}
@@ -224,14 +235,14 @@ function BagStep({ lines, headingRef, onShop }: { lines: BagLine[]; headingRef: 
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="display-wide truncate text-sm sm:text-base">{l.name}</p>
+                        <p className="display-wide line-clamp-2 break-words text-sm sm:text-base">{l.name}</p>
                         <p className="mono mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] uppercase text-mute">
                           {l.swatch && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-bone/20" style={{ background: l.swatch }} />}
                           {l.variant}
                           {l.size && <span>Size {l.size}</span>}
                         </p>
                       </div>
-                      <p className="display shrink-0 text-2xl">{formatPrice(l.price * l.qty)}</p>
+                      <p className="display shrink-0 text-xl sm:text-2xl">{formatPrice(l.price * l.qty)}</p>
                     </div>
                     <div className="mt-auto flex items-center justify-between pt-3">
                       <div className="flex items-center rounded-full border border-line">
@@ -538,6 +549,7 @@ function PaymentStep({ headingRef, total, onBack, onPay }: { headingRef: RefObje
   const [card, setCard] = useState({ number: '', exp: '', cvc: '', name: '' })
   const [errors, setErrors] = useState<Partial<Record<keyof typeof card, string>>>({})
   const [busy, setBusy] = useState(false)
+  const [flipped, setFlipped] = useState(false)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -567,21 +579,12 @@ function PaymentStep({ headingRef, total, onBack, onPay }: { headingRef: RefObje
         Demo checkout: no payment is taken and nothing leaves this page. Use a test number such as 4242 4242 4242 4242; never enter real card details.
       </p>
 
-      {/* card preview */}
-      <div className="relative mt-8 aspect-[1.6] w-full max-w-sm overflow-hidden rounded-2xl border border-bone/15 p-5" style={{ background: 'linear-gradient(135deg,#e3141f,#5a0710 55%,#111214)', color: '#fff' }}>
-        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-        <Logo />
-        <p className="mono absolute bottom-14 left-5 text-lg tracking-[0.18em]">{card.number || '•••• •••• •••• ••••'}</p>
-        <div className="mono absolute inset-x-5 bottom-5 flex justify-between text-[10px] uppercase text-bone/70">
-          <span className="truncate">{card.name || 'Name on card'}</span>
-          <span>{card.exp || 'MM/YY'}</span>
-        </div>
-      </div>
+      <CardPreview number={card.number} exp={card.exp} name={card.name} cvc={card.cvc} flipped={flipped} />
 
       <div className="mt-8 grid gap-5 sm:grid-cols-2">
         <Field label="Card number" name="cc-number" inputMode="numeric" autoComplete="off" value={card.number} onChange={(e) => setCard({ ...card, number: fmtCard(e.target.value) })} error={errors.number} placeholder="4242 4242 4242 4242" className="sm:col-span-2" />
         <Field label="Expiry" name="cc-exp" inputMode="numeric" autoComplete="off" value={card.exp} onChange={(e) => setCard({ ...card, exp: fmtExp(e.target.value) })} error={errors.exp} placeholder="MM/YY" />
-        <Field label="CVC" name="cc-csc" inputMode="numeric" autoComplete="off" value={card.cvc} onChange={(e) => setCard({ ...card, cvc: e.target.value.replace(/\D/g, '').slice(0, 4) })} error={errors.cvc} placeholder="123" />
+        <Field label="CVC" name="cc-csc" onFocus={() => setFlipped(true)} onBlur={() => setFlipped(false)} inputMode="numeric" autoComplete="off" value={card.cvc} onChange={(e) => setCard({ ...card, cvc: e.target.value.replace(/\D/g, '').slice(0, 4) })} error={errors.cvc} placeholder="123" />
         <Field label="Name on card" name="cc-name" autoComplete="off" value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} error={errors.name} className="sm:col-span-2" />
       </div>
 
@@ -594,6 +597,77 @@ function PaymentStep({ headingRef, total, onBack, onPay }: { headingRef: RefObje
         </button>
       </div>
     </form>
+  )
+}
+
+/** Interactive 3D card: tilts with the pointer/finger, flips to the back while the CVC is focused. */
+function CardPreview({ number, exp, name, cvc, flipped }: { number: string; exp: string; name: string; cvc: string; flipped: boolean }) {
+  const mx = useMotionValue(0)
+  const my = useMotionValue(0)
+  const rx = useSpring(useTransform(my, [-0.5, 0.5], [14, -14]), { stiffness: 160, damping: 16 })
+  const ry = useSpring(useTransform(mx, [-0.5, 0.5], [-18, 18]), { stiffness: 160, damping: 16 })
+  const glareX = useTransform(mx, [-0.5, 0.5], ['20%', '80%'])
+  const glareY = useTransform(my, [-0.5, 0.5], ['20%', '80%'])
+  const glare = useTransform([glareX, glareY], ([x, y]) => `radial-gradient(circle at ${x} ${y}, rgba(255,255,255,.28), transparent 55%)`)
+
+  const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    mx.set((e.clientX - r.left) / r.width - 0.5)
+    my.set((e.clientY - r.top) / r.height - 0.5)
+  }
+  const leave = () => {
+    mx.set(0)
+    my.set(0)
+  }
+
+  const digits = number.replace(/\D/g, '').padEnd(16, '•').match(/.{4}/g)!
+  const face = 'absolute inset-0 overflow-hidden rounded-2xl border border-white/15 p-5 text-white [backface-visibility:hidden] [-webkit-backface-visibility:hidden]'
+  const bg = { background: 'linear-gradient(135deg,#e3141f,#5a0710 55%,#111214)' }
+
+  return (
+    <div className="mt-8 w-full max-w-sm [perspective:1000px]" onPointerMove={move} onPointerLeave={leave} onPointerUp={leave}>
+      <motion.div style={{ rotateX: rx, rotateY: ry, transformStyle: 'preserve-3d' }} className="relative aspect-[1.6] w-full touch-pan-y">
+        <motion.div
+          animate={{ rotateY: flipped ? 180 : 0 }}
+          transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+          style={{ transformStyle: 'preserve-3d' }}
+          className="absolute inset-0 shadow-[0_30px_50px_-20px_rgba(90,7,16,.65)] [border-radius:1rem]"
+        >
+          {/* front */}
+          <div className={face} style={bg}>
+            <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+            <motion.div className="pointer-events-none absolute inset-0" style={{ background: glare }} />
+            <div className="relative flex items-start justify-between">
+              <Logo />
+              <ShieldCheck size={20} className="text-white/70" />
+            </div>
+            {/* chip */}
+            <div className="relative mt-4 h-8 w-11 rounded-md bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 shadow-inner">
+              <span className="absolute inset-x-0 top-1/2 h-px bg-black/25" />
+              <span className="absolute inset-y-0 left-1/2 w-px bg-black/25" />
+            </div>
+            <p className="mono absolute inset-x-5 bottom-14 flex justify-between text-[clamp(.95rem,4.6vw,1.2rem)] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">
+              {digits.map((g, i) => (
+                <span key={i}>{g}</span>
+              ))}
+            </p>
+            <div className="mono absolute inset-x-5 bottom-5 flex items-end justify-between gap-3 text-[11px] uppercase text-white">
+              <span className="min-w-0 truncate">{name || 'Name on card'}</span>
+              <span className="shrink-0">{exp || 'MM/YY'}</span>
+            </div>
+          </div>
+          {/* back */}
+          <div className={face} style={{ ...bg, transform: 'rotateY(180deg)', padding: 0 }}>
+            <div className="mt-6 h-10 w-full bg-black/80" />
+            <div className="mx-5 mt-5 flex items-center gap-3">
+              <div className="h-9 flex-1 rounded bg-white/85" />
+              <span className="mono rounded bg-white px-3 py-2 text-sm text-black">{cvc.padEnd(3, '•')}</span>
+            </div>
+            <p className="mono mx-5 mt-4 text-[9px] uppercase text-white/70">Demo card · not a real payment method</p>
+          </div>
+        </motion.div>
+      </motion.div>
+    </div>
   )
 }
 

@@ -33,5 +33,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
-  }
+  },
+  "author": "Ashish Chaudhary",
+  "license": "MIT"
 }

@@ -56,6 +56,24 @@
     background: var(--color-apex);
     color: #fff;
   }
+  button,
+  a,
+  [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  /* 16px minimum stops iOS Safari zooming the page when a field is focused */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
   img {
     user-select: none;
     -webkit-user-drag: none;
@@ -207,5 +225,30 @@
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Short viewports (small phones, landscape): pinned sections are exactly one screen tall,
+   so tighten spacing instead of letting content clip */
+@media (max-height: 640px) {
+  .btn {
+    padding-block: 0.8rem;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  header nav {
+    padding-block: 0;
+  }
+  [data-hero='copy'] p[data-hero='intro']:not(.eyebrow) {
+    display: none;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }

@@ -131,11 +131,9 @@ export const STOPS: Stop[] = [
   { st: 'layers', p: 0.42, pose: { explode: 1, ry: -1.25 } },
   { st: 'layers', p: 0.7, pose: { explode: 1, ry: -1.45, rx: 0.1 } },
   { st: 'layers', p: 0.94, pose: { explode: 0, ry: -0.6 } },
-  // Impact Lab: side-on, the impactor comes in from the right
-  { st: 'impact', p: 0, pose: { x: 0.02, y: -0.04, s: 0.74, rx: 0.02, ry: -T / 4, explode: 0, impact: 0, bg: '#ecedef', glow: 0.2, gc: ACCENT, shadow: 0.38, finish: 'cobalt', my: 0.12, ms: 0.66 } },
-  { st: 'impact', p: 0.12, pose: { impact: 0 } },
-  { st: 'impact', p: 0.86, pose: { impact: 1, ry: -T / 4 + 0.25 } },
-  { st: 'impact', p: 1, pose: { impact: 1 } },
+  // Impact Lab: side-on and held still while the visitor fires projectiles at it
+  { st: 'impact', p: 0.2, pose: { x: 0.02, y: -0.04, s: 0.74, rx: 0.02, ry: -T / 4, explode: 0, impact: 0, bg: '#ecedef', glow: 0.2, gc: ACCENT, shadow: 0.38, finish: 'cobalt', my: 0.2, ms: 0.7 } },
+  { st: 'impact', p: 0.8, pose: {} },
   { st: 'collection', p: 0, pose: { x: 0.24, y: -0.02, s: 0.95, rx: 0.06, ry: -0.55, explode: 0, impact: 0, glow: 0.45, shadow: 0.45, my: 0.32, ms: 0.86 } },
   ...slideStops,
   { st: 'shop', p: 0, pose: { x: -0.4, y: -0.04, s: 0.84, rx: 0.06, ry: -0.5 + TURNS, bg: WHITE, glow: 0.2, gc: ACCENT, shadow: 0.36, finish: 'user', my: 0.42, ms: 0.78 } },
@@ -157,4 +155,66 @@ export function resolveStops(stops: Stop[]): (Stop & { full: Pose })[] {
     prev = { ...prev, ...s.pose }
     return { ...s, full: prev }
   })
+}
+
+/* ───────────── Impact Lab: interactive strike ───────────── */
+export type ProjectileId = 'ball' | 'rock' | 'hammer'
+export const PROJECTILES: Record<ProjectileId, { label: string; mass: number; radius: number }> = {
+  ball: { label: 'Cricket ball', mass: 0.16, radius: 0.05 },
+  rock: { label: 'Rock', mass: 0.9, radius: 0.075 },
+  hammer: { label: 'Sledgehammer', mass: 3.2, radius: 0.1 },
+}
+export const G_LIMIT = 275
+export const HIC_LIMIT = 2400
+
+export type StrikeResult = {
+  speed: number // m/s
+  energy: number // J
+  peakG: number
+  hic: number
+  absorbed: number // %
+  damage: number // 0..1 of shell integrity lost by this hit
+}
+
+export function strikePhysics(power: number, proj: ProjectileId): StrikeResult {
+  const { mass } = PROJECTILES[proj]
+  const speed = 6 + power * 24
+  const energy = 0.5 * mass * speed * speed
+  const peakG = Math.round(14 + energy * 0.32)
+  return {
+    speed,
+    energy,
+    peakG,
+    hic: Math.round(peakG * peakG * 0.056),
+    absorbed: Math.round(Math.min(98, Math.max(20, 98 - energy / 60))),
+    damage: Math.min(1, energy / 900) ** 0.8,
+  }
+}
+
+export type Hit = { id: number; dx: number; dy: number; energy: number; at: number }
+export type Shot = { id: number; dx: number; dy: number; power: number; proj: ProjectileId; t0: number | null; done: boolean }
+
+/** Non-React state shared by the Impact Lab section and the 3D scene. */
+export const strike = {
+  shot: null as Shot | null,
+  hits: [] as Hit[],
+  /** bumped to make the scene drop every decal */
+  resetNonce: 0,
+  /** 0..1: how much the section is in view (fades decals/reticle with the helmet pose) */
+  visibility: 0,
+  /** helmet centre on screen (px) and px per helmet-length unit, written by the scene */
+  center: { x: 0, y: 0, s: 1 },
+  /** called by the scene at the moment of contact */
+  onImpact: null as null | ((r: StrikeResult, hit: Hit) => void),
+  seq: 0,
+}
+
+export function fireStrike(dx: number, dy: number, power: number, proj: ProjectileId) {
+  if (strike.shot) return false
+  strike.shot = { id: ++strike.seq, dx, dy, power, proj, t0: null, done: false }
+  return true
+}
+export function resetStrikes() {
+  strike.hits = []
+  strike.resetNonce++
 }

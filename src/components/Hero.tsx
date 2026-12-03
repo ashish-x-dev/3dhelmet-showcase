@@ -47,7 +47,7 @@ function HeroBase() {
   return (
     <section ref={section} id="home" className="relative h-[100svh] w-full overflow-hidden" aria-label="APEX helmet hero">
 
-      <div className="relative z-10 mx-auto flex h-full max-w-[1600px] flex-col px-5 pb-10 pt-28 sm:px-8 lg:px-12">
+      <div className="relative z-10 mx-auto flex h-full max-w-[1600px] flex-col px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-28 sm:px-8 lg:px-12">
         <div data-hero="copy" className="flex flex-1 flex-col justify-between">
           <div className="flex items-start justify-between gap-6">
             <p data-hero="intro" className="eyebrow">
@@ -85,7 +85,7 @@ function HeroBase() {
           </div>
         </div>
 
-        <div data-hero="intro" className="mono absolute bottom-6 right-5 flex items-center gap-2 text-[10px] uppercase text-mute sm:right-12">
+        <div data-hero="intro" className="mono absolute bottom-6 right-5 hidden items-center sm:flex gap-2 text-[10px] uppercase text-mute sm:right-12">
           <ArrowDown size={12} className="animate-bounce text-apex" /> Scroll
         </div>
       </div>
